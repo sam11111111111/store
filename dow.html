@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Storekeeper Product Management</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 20px; }
+    h1 { text-align: center; }
+    .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+    input, button { padding: 8px; margin: 5px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+    th { background: #007bff; color: white; }
+    tr:nth-child(even) { background: #f9f9f9; }
+    .btn { cursor: pointer; border: none; border-radius: 5px; padding: 6px 12px; }
+    .btn-delete { background: red; color: white; }
+    .btn-edit { background: green; color: white; }
+    .btn-take { background: orange; color: white; }
+    .btn-export { background: blue; color: white; margin-top: 10px; }
+    .low-stock { background: #ffcccc !important; } /* red highlight */
+    #history { margin-top: 30px; padding: 15px; background: #eef; border-radius: 8px; max-height: 250px; overflow-y: auto; }
+    .history-item { margin: 5px 0; padding: 8px; border-bottom: 1px solid #ccc; font-size: 14px; }
+    .timestamp { color: gray; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Storekeeper - Product Management</h1>
+    <input type="text" id="productName" placeholder="Product Name">
+    <input type="number" id="productQty" placeholder="Quantity">
+    <button onclick="addProduct()">Add Product</button>
+
+    <table id="productTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Product</th>
+          <th>Quantity</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div id="history">
+      <h2>History</h2>
+      <div id="historyList"></div>
+      <button class="btn btn-export" onclick="exportHistory()">Export History</button>
+    </div>
+  </div>
+
+  <script>
+    let products = [];
+    let editIndex = null;
+    let historyRecords = [];
+
+    function logHistory(action, detail) {
+      let time = new Date().toLocaleString();
+      let record = {action, detail, time};
+      historyRecords.push(record);
+
+      let historyList = document.getElementById("historyList");
+      let div = document.createElement("div");
+      div.className = "history-item";
+      div.innerHTML = `<b>${action}</b>: ${detail} <br><span class="timestamp">${time}</span>`;
+      historyList.prepend(div); // newest on top
+    }
+
+    function addProduct() {
+      let name = document.getElementById("productName").value.trim();
+      let qty = document.getElementById("productQty").value;
+
+      if(name === "" || qty === "") {
+        alert("Please fill all fields!");
+        return;
+      }
+
+      if(editIndex !== null) {
+        logHistory("Edited", `${products[editIndex].name} → ${name}, Qty: ${qty}`);
+        products[editIndex] = {name, qty: parseInt(qty)};
+        editIndex = null;
+      } else {
+        products.push({name, qty: parseInt(qty)});
+        logHistory("Added", `${name}, Qty: ${qty}`);
+      }
+      
+      document.getElementById("productName").value = "";
+      document.getElementById("productQty").value = "";
+
+      displayProducts();
+    }
+
+    function displayProducts() {
+      let tableBody = document.querySelector("#productTable tbody");
+      tableBody.innerHTML = "";
+      products.forEach((p, index) => {
+        let lowStockClass = p.qty < 5 ? "low-stock" : "";
+        tableBody.innerHTML += `
+          <tr class="${lowStockClass}">
+            <td>${index+1}</td>
+            <td>${p.name}</td>
+            <td>${p.qty}</td>
+            <td>
+              <button class="btn btn-edit" onclick="editProduct(${index})">Edit</button>
+              <button class="btn btn-take" onclick="takeProduct(${index})">Take</button>
+              <button class="btn btn-delete" onclick="deleteProduct(${index})">Delete</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function deleteProduct(index) {
+      logHistory("Deleted", `${products[index].name}, Qty: ${products[index].qty}`);
+      products.splice(index, 1);
+      displayProducts();
+    }
+
+    function editProduct(index) {
+      document.getElementById("productName").value = products[index].name;
+      document.getElementById("productQty").value = products[index].qty;
+      editIndex = index;
+    }
+
+    function takeProduct(index) {
+      let amount = prompt("Enter quantity to take:");
+      amount = parseInt(amount);
+      if(isNaN(amount) || amount <= 0) {
+        alert("Invalid number!");
+        return;
+      }
+      if(products[index].qty < amount) {
+        alert("Not enough stock!");
+        return;
+      }
+      products[index].qty -= amount;
+      logHistory("Taken", `${amount} from ${products[index].name}, Remaining: ${products[index].qty}`);
+      displayProducts();
+    }
+
+    function exportHistory() {
+      if(historyRecords.length === 0) {
+        alert("No history to export!");
+        return;
+      }
+
+      let csv = "Action,Detail,Time\n";
+      historyRecords.forEach(r => {
+        csv += `"${r.action}","${r.detail}","${r.time}"\n`;
+      });
+
+      let blob = new Blob([csv], { type: "text/csv" });
+      let link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "history.csv";
+      link.click();
+    }
+  </script>
+</body>
+</html>
