@@ -8,7 +8,7 @@
     body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 20px; }
     h1 { text-align: center; }
     .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
-    input, button { padding: 8px; margin: 5px; }
+    input, button, textarea { padding: 8px; margin: 5px; }
     table { width: 100%; border-collapse: collapse; margin-top: 20px; }
     th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
     th { background: #007bff; color: white; }
@@ -17,15 +17,18 @@
     .btn-delete { background: red; color: white; }
     .btn-edit { background: green; color: white; }
     .btn-take { background: orange; color: white; }
+    .btn-export { background: blue; color: white; margin-top: 10px; }
+    .btn-clear { background: darkred; color: white; margin-top: 10px; }
     .low-stock { background: #ffcccc !important; } /* red highlight */
-    #history { margin-top: 30px; padding: 15px; background: #eef; border-radius: 8px; max-height: 250px; overflow-y: auto; }
+    #history, #productsExportBox { margin-top: 30px; padding: 15px; background: #eef; border-radius: 8px; max-height: 250px; overflow-y: auto; }
     .history-item { margin: 5px 0; padding: 8px; border-bottom: 1px solid #ccc; font-size: 14px; }
     .timestamp { color: gray; font-size: 12px; }
+    #historyExport, #productsExport { width: 100%; height: 150px; display: none; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Yoni Store - Product Management</h1>
+    <h1>Storekeeper - Product Management</h1>
     <input type="text" id="productName" placeholder="Product Name">
     <input type="number" id="productQty" placeholder="Quantity">
     <button onclick="addProduct()">Add Product</button>
@@ -42,23 +45,46 @@
       <tbody></tbody>
     </table>
 
+    <!-- Product Export Section -->
+    <div id="productsExportBox">
+      <h2>Products Export</h2>
+      <button class="btn btn-export" onclick="showProductExport()">Show Product Export</button>
+      <textarea id="productsExport" readonly></textarea>
+      <button class="btn btn-export" onclick="copyProductExport()">Copy Products</button>
+    </div>
+
+    <!-- History Section -->
     <div id="history">
       <h2>History</h2>
       <div id="historyList"></div>
+      <button class="btn btn-export" onclick="showHistoryExport()">Show History Export</button>
+      <textarea id="historyExport" readonly></textarea>
+      <button class="btn btn-export" onclick="copyHistoryExport()">Copy History</button>
+      <button class="btn btn-clear" onclick="clearHistory()">Clear History</button>
     </div>
   </div>
 
   <script>
-    let products = [];
+    let products = JSON.parse(localStorage.getItem("products")) || [];
+    let historyRecords = JSON.parse(localStorage.getItem("history")) || [];
     let editIndex = null;
 
+    function saveData() {
+      localStorage.setItem("products", JSON.stringify(products));
+      localStorage.setItem("history", JSON.stringify(historyRecords));
+    }
+
     function logHistory(action, detail) {
-      let historyList = document.getElementById("historyList");
       let time = new Date().toLocaleString();
+      let record = {action, detail, time};
+      historyRecords.push(record);
+      saveData();
+
+      let historyList = document.getElementById("historyList");
       let div = document.createElement("div");
       div.className = "history-item";
       div.innerHTML = `<b>${action}</b>: ${detail} <br><span class="timestamp">${time}</span>`;
-      historyList.prepend(div); // newest on top
+      historyList.prepend(div);
     }
 
     function addProduct() {
@@ -82,6 +108,7 @@
       document.getElementById("productName").value = "";
       document.getElementById("productQty").value = "";
 
+      saveData();
       displayProducts();
     }
 
@@ -108,6 +135,7 @@
     function deleteProduct(index) {
       logHistory("Deleted", `${products[index].name}, Qty: ${products[index].qty}`);
       products.splice(index, 1);
+      saveData();
       displayProducts();
     }
 
@@ -130,8 +158,66 @@
       }
       products[index].qty -= amount;
       logHistory("Taken", `${amount} from ${products[index].name}, Remaining: ${products[index].qty}`);
+      saveData();
       displayProducts();
     }
+
+    // Product Export
+    function showProductExport() {
+      let text = "Product | Quantity\n";
+      products.forEach(p => {
+        text += `${p.name} | ${p.qty}\n`;
+      });
+      let exportBox = document.getElementById("productsExport");
+      exportBox.value = text;
+      exportBox.style.display = "block";
+    }
+
+    function copyProductExport() {
+      let exportBox = document.getElementById("productsExport");
+      exportBox.select();
+      document.execCommand("copy");
+      alert("Products copied! Paste in Notes or WhatsApp.");
+    }
+
+    // History Export
+    function showHistoryExport() {
+      let text = "Action | Detail | Time\n";
+      historyRecords.forEach(r => {
+        text += `${r.action} | ${r.detail} | ${r.time}\n`;
+      });
+      let exportBox = document.getElementById("historyExport");
+      exportBox.value = text;
+      exportBox.style.display = "block";
+    }
+
+    function copyHistoryExport() {
+      let exportBox = document.getElementById("historyExport");
+      exportBox.select();
+      document.execCommand("copy");
+      alert("History copied! Paste in Notes or WhatsApp.");
+    }
+
+    function clearHistory() {
+      if(confirm("Are you sure you want to clear history?")) {
+        historyRecords = [];
+        saveData();
+        document.getElementById("historyList").innerHTML = "";
+        document.getElementById("historyExport").value = "";
+      }
+    }
+
+    // Load saved data on page load
+    window.onload = function() {
+      displayProducts();
+      historyRecords.forEach(r => {
+        let historyList = document.getElementById("historyList");
+        let div = document.createElement("div");
+        div.className = "history-item";
+        div.innerHTML = `<b>${r.action}</b>: ${r.detail} <br><span class="timestamp">${r.time}</span>`;
+        historyList.prepend(div);
+      });
+    };
   </script>
 </body>
 </html>
